@@ -7,7 +7,7 @@ import { PERIOD_BY_KEY } from "@/data";
 import { documentTitle, hrefFor, viewFromPath, type View } from "@/lib/routes";
 import { SECTION_BY_KEY, type SectionMeta } from "./nav-meta";
 import { Sidebar, MobileNav } from "./Sidebar";
-import { GuruSection, KepsekSection, OrtuSection, SiswaSection } from "./sections";
+import { GuruSection, KepsekSection, OrtuSection, SiswaSection, TemanSection } from "./sections";
 
 // Judul halaman: label instrumen + pengantar yang menjelaskan siapa yang
 // mengisi dan apa saja yang ditampilkan di halaman ini.
@@ -63,6 +63,7 @@ export function DashboardShell() {
     kepsek: <KepsekSection data={data.kepsek} />,
     ortu: <OrtuSection data={data.ortu} />,
     siswa: <SiswaSection data={data.siswa} />,
+    teman: <TemanSection data={data.teman} />,
   }[view.section];
 
   return (

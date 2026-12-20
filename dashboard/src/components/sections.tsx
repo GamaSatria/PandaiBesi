@@ -1,6 +1,6 @@
 "use client";
 
-import type { GuruData, KepsekData, OrtuData, SiswaData, VersiInstrumen } from "@/lib/types";
+import type { GuruData, KepsekData, OrtuData, SiswaData, TemanData, VersiInstrumen } from "@/lib/types";
 import { WordCloud, countUniqueWords } from "@/components/WordCloud";
 import { BarList, Card, ColumnChart, DonutChart, EmptyState, RadarChart, Stat } from "./charts";
 
@@ -15,8 +15,10 @@ function avgPercent(values: number[]): string {
   return `${Math.round(values.reduce((s, v) => s + v, 0) / Math.max(1, values.length))}%`;
 }
 
-/** Semua kelas dengan jumlah guru terbanyak (digabung " & " bila seri). */
-function mostKelas(rows: GuruData["sebaranKelas"]): string {
+type SebaranKelas = { kelas: string; jumlah: number }[];
+
+/** Semua kelas dengan jumlah responden terbanyak (digabung " & " bila seri). */
+function mostKelas(rows: SebaranKelas): string {
   if (!rows.length) return "-";
   const max = Math.max(...rows.map((r) => r.jumlah));
   return rows.filter((r) => r.jumlah === max).map((r) => r.kelas).join(" & ");
@@ -28,6 +30,8 @@ function truncateWords(text: string, words: number): string {
   if (parts.length <= words) return text;
   return parts.slice(0, words).join(" ") + "...";
 }
+
+const kelasItems = (rows: SebaranKelas) => rows.map((d) => ({ label: d.kelas, value: d.jumlah }));
 
 const percentItems = (rows: { aspek: string; aspekFull?: string; nilai: number }[]) =>
   rows.map((d) => ({ label: d.aspekFull ?? d.aspek, value: d.nilai, display: `${d.nilai}%` }));
@@ -93,7 +97,7 @@ export function GuruSection({ data, versi }: Readonly<{ data: GuruData; versi: V
     ? (top2025?.aspekFull ?? top2025?.aspek)
     : maxBy(data.capaianKeterampilan, (d) => d.jumlah)?.skill;
   const topKemampuan = maxBy(data.chartTower ?? [], (d) => d.value);
-  const kelasItems = data.sebaranKelas.map((d) => ({ label: d.kelas, value: d.jumlah }));
+  const kelas = kelasItems(data.sebaranKelas);
   return (
     <Stack>
       <StatGrid>
@@ -126,7 +130,7 @@ export function GuruSection({ data, versi }: Readonly<{ data: GuruData; versi: V
         <>
           <Pair>
             <Card title="Sebaran Guru per Kelas" subtitle="Jumlah responden per kelas yang diajar">
-              <DonutChart items={kelasItems} label="Sebaran guru per kelas" unit="guru" />
+              <DonutChart items={kelas} label="Sebaran guru per kelas" unit="guru" />
             </Card>
             <Card title="Kemampuan Siswa/i" subtitle="Kemampuan yang dapat dilakukan PDBK">
               <BarList
@@ -149,7 +153,7 @@ export function GuruSection({ data, versi }: Readonly<{ data: GuruData; versi: V
         <>
           <Pair>
             <Card title="Sebaran Guru per Kelas" subtitle="Jumlah responden per kelas yang diajar">
-              <ColumnChart items={kelasItems} label="Jumlah guru per kelas" />
+              <ColumnChart items={kelas} label="Jumlah guru per kelas" />
             </Card>
             <Card title="Keterampilan Baru yang Dikuasai Peserta Didik" subtitle="Diurutkan dari yang paling banyak">
               <BarList
@@ -243,6 +247,12 @@ export function OrtuSection({ data }: Readonly<{ data: OrtuData }>) {
 
 export function SiswaSection({ data }: Readonly<{ data: SiswaData }>) {
   const top = maxBy(data.pengalamanBelajar, (d) => d.nilai);
+  const kelas = data.sebaranKelas ?? [];
+  const pengalaman = (
+    <Card title="Pengalaman Belajar setelah Asesmen" subtitle="Aspek yang paling dirasakan positif">
+      <RadarChart items={data.pengalamanBelajar} label="Pengalaman belajar setelah asesmen" />
+    </Card>
+  );
   return (
     <Stack>
       <StatGrid>
@@ -259,9 +269,57 @@ export function SiswaSection({ data }: Readonly<{ data: SiswaData }>) {
           hint="Kata unik yang muncul di word cloud"
         />
       </StatGrid>
-      <Card title="Pengalaman Belajar setelah Asesmen" subtitle="Aspek yang paling dirasakan positif">
-        <RadarChart items={data.pengalamanBelajar} label="Pengalaman belajar setelah asesmen" />
+      {/* Pertanyaan "Kelas" baru ada mulai 2026 Semester 2; periode sebelumnya tanpa grafik kelas. */}
+      {kelas.length ? (
+        <Pair>
+          <Card title="Sebaran Peserta Didik per Kelas" subtitle="Jumlah responden per kelas">
+            <ColumnChart items={kelasItems(kelas)} label="Jumlah peserta didik per kelas" />
+          </Card>
+          {pengalaman}
+        </Pair>
+      ) : (
+        pengalaman
+      )}
+      <Card title="Hal yang Paling Disukai di Sekolah" subtitle="Kata-kata yang sering muncul">
+        <WordCloud words={data.halDisukai} />
       </Card>
+    </Stack>
+  );
+}
+
+export function TemanSection({ data }: Readonly<{ data: TemanData }>) {
+  const top = maxBy(data.perkembangan, (d) => d.nilai);
+  return (
+    <Stack>
+      <StatGrid>
+        <Stat label="Total Responden" value={data.totalResponden} hint="Teman sekelas PDBK" />
+        <Stat label="Kelas Terbanyak" value={mostKelas(data.sebaranKelas)} hint="Responden paling banyak dari kelas ini" />
+        <Stat
+          label="Rata-rata Perkembangan"
+          value={avgPercent(data.perkembangan.map((d) => d.nilai))}
+          hint="Skor rata-rata"
+        />
+        <Stat label="Aspek Tertinggi" value={top ? `${top.nilai}%` : "-"} hint={top?.aspek ?? "-"} />
+      </StatGrid>
+      <Pair>
+        <Card title="Sebaran Responden per Kelas" subtitle="Jumlah teman sekelas PDBK per kelas">
+          <ColumnChart items={kelasItems(data.sebaranKelas)} label="Jumlah responden teman PDBK per kelas" />
+        </Card>
+        <Card
+          title="Perkembangan Teman PDBK yang Terlihat"
+          subtitle="Jumlah & persentase responden yang melihat tiap perkembangan"
+        >
+          <BarList
+            items={data.perkembangan.map((d) => ({
+              label: d.aspekFull ?? d.aspek,
+              value: d.nilai,
+              display: `${d.jumlah} (${d.nilai}%)`,
+            }))}
+            max={100}
+            label="Perkembangan teman PDBK yang terlihat"
+          />
+        </Card>
+      </Pair>
       <Card title="Hal yang Paling Disukai di Sekolah" subtitle="Kata-kata yang sering muncul">
         <WordCloud words={data.halDisukai} />
       </Card>

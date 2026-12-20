@@ -6,7 +6,7 @@
 // ringkasan Google Form). Persentase dihitung otomatis terhadap totalResponden.
 // Opsi yang tidak diisi tidak ditampilkan di chart.
 import type { AspekItem, DashboardData, GuruData } from "@/lib/types";
-import { EMPTY_KEPSEK, EMPTY_ORTU, EMPTY_SISWA } from "@/lib/types";
+import { EMPTY_KEPSEK, EMPTY_ORTU, EMPTY_SISWA, EMPTY_TEMAN } from "@/lib/types";
 
 type Opsi = { aspek: string; aspekFull: string };
 
@@ -89,5 +89,6 @@ export function buatData2025({ totalResponden, sebaranKelas, regulasi, skill, ke
     kepsek: EMPTY_KEPSEK,
     ortu: EMPTY_ORTU,
     siswa: EMPTY_SISWA,
+    teman: EMPTY_TEMAN,
   };
 }

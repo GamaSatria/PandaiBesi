@@ -37,12 +37,18 @@ export function Stat({
   className = "",
 }: Readonly<{ label: string; value: string | number; hint?: string; /** Kelas tata letak tambahan (mis. lebar kolom). */ className?: string }>) {
   const isLongText = typeof value === "string" && value.length > 14;
+  // Kata panjang ("Menyesuaikan") tidak muat di kartu sempit — HP < 400 px (2 kartu
+  // sebaris) dan layar 1024–1279 px (4 kartu sebaris): huruf sedikit dikecilkan
+  // agar kata tidak terpotong di tengah.
+  const kataPanjang = isLongText && Math.max(...value.split(/\s+/).map((k) => k.length)) >= 11;
   return (
     <div className={`flex flex-col gap-3 rounded-[20px] border border-line bg-surface p-4 shadow-card sm:p-5 ${className}`}>
       <span className="text-[12.5px] font-semibold leading-tight text-muted">{label}</span>
       <div
         className={`font-extrabold tabular-nums wrap-break-word text-ink ${
-          isLongText ? "text-lg leading-snug" : "text-[30px] leading-none tracking-[-0.02em]"
+          isLongText
+            ? `leading-snug ${kataPanjang ? "text-sm min-[360px]:text-base min-[400px]:text-lg lg:text-sm xl:text-lg" : "text-lg"}`
+            : "text-[30px] leading-none tracking-[-0.02em]"
         }`}
       >
         {value}
@@ -102,14 +108,27 @@ export function ColumnChart({
 }: Readonly<{ items: { label: string; value: number }[]; label: string; height?: number }>) {
   if (!items.length) return <EmptyState />;
   const peak = Math.max(...items.map((d) => d.value), 1);
+  // Banyak kategori (mis. 7–9 kelas): kolom & jarak dibuat lebih rapat. Di layar
+  // sempit — HP (< sm) dan laptop 1024–1279 px (lg, kartu setengah lebar) — label
+  // "Kelas 1" … "Kelas 9" ditulis angkanya saja dengan keterangan "Kelas" di
+  // bawahnya, agar 9 kelas muat tanpa digulir. Di layar lain label utuh diberi
+  // tempat 2 baris agar garis dasar semua kolom sejajar walau sebagian label
+  // terlipat ("Kelas / 9"). Kolom serapat ini hanya untuk label "Kelas N"; label lain
+  // (mis. "Lainnya") memakai lebar kolom biasa. Bila tidak muat, grafik bisa digulir ke samping.
+  const rapat = items.length > 6;
+  const labelKelas = rapat && items.every((d) => /^kelas\s+\S+$/i.test(d.label));
   // Area batang memanjang mengikuti tinggi kartu (minimal `height`), agar
   // sejajar dengan kartu di sebelahnya tanpa ruang kosong di bawah.
   return (
     <div className="flex h-full flex-col overflow-x-auto pb-1">
       <ul
         aria-label={label}
-        className="grid min-w-full flex-1 gap-2 sm:gap-3"
-        style={{ gridTemplateColumns: `repeat(${items.length}, minmax(52px, 1fr))` }}
+        className={`grid min-w-full flex-1 ${
+          labelKelas
+            ? "gap-1 [grid-template-columns:repeat(var(--kolom),minmax(26px,1fr))] sm:gap-1.5 sm:[grid-template-columns:repeat(var(--kolom),minmax(34px,1fr))] lg:gap-0.5 lg:[grid-template-columns:repeat(var(--kolom),minmax(26px,1fr))] xl:gap-1.5 xl:[grid-template-columns:repeat(var(--kolom),minmax(34px,1fr))]"
+            : "gap-2 [grid-template-columns:repeat(var(--kolom),minmax(46px,1fr))] sm:gap-3 sm:[grid-template-columns:repeat(var(--kolom),minmax(52px,1fr))] lg:gap-2 lg:[grid-template-columns:repeat(var(--kolom),minmax(44px,1fr))] xl:gap-3 xl:[grid-template-columns:repeat(var(--kolom),minmax(52px,1fr))]"
+        }`}
+        style={{ "--kolom": items.length } as CSSProperties}
       >
         {items.map((d, i) => (
           <li key={i} className="flex flex-col">
@@ -123,10 +142,28 @@ export function ColumnChart({
                 </span>
               </div>
             </div>
-            <span className="mt-2 text-center text-xs font-medium leading-tight text-balance text-muted">{d.label}</span>
+            <span
+              className={`mt-2 text-center text-xs font-medium leading-tight text-balance text-muted ${
+                labelKelas ? "sm:min-h-[2.5em] lg:min-h-0 xl:min-h-[2.5em]" : rapat ? "min-h-[2.5em]" : ""
+              }`}
+            >
+              {labelKelas ? (
+                <>
+                  <span className="sr-only sm:not-sr-only lg:sr-only xl:not-sr-only">{d.label.match(/^kelas\s+/i)?.[0]}</span>
+                  {d.label.replace(/^kelas\s+/i, "")}
+                </>
+              ) : (
+                d.label
+              )}
+            </span>
           </li>
         ))}
       </ul>
+      {labelKelas && (
+        <p aria-hidden className="mt-1 text-center text-xs font-medium text-muted sm:hidden lg:block xl:hidden">
+          Kelas
+        </p>
+      )}
     </div>
   );
 }

@@ -9,8 +9,10 @@
 //
 // CARA UPDATE: ubah angka/teks di bawah, lalu commit & push (Vercel otomatis
 // deploy ulang). Persentase, urutan, dan label pendek dihitung otomatis
-// (lihat instrumen-2026.ts). Untuk mengambil ulang semua respons terbaru dari
-// Google Sheet secara otomatis: `npm run data:sheet` (lihat DOKUMENTASI-DATA.md).
+// (lihat instrumen-2026.ts). Menghitung ulang dari jawaban Form
+// (`npm run data:sheet -- --periode 2026-s1 --dari-folder …`) menulis ulang
+// seluruh file: dua angka berubah 9 → 8 dan teks yang sudah dirapikan kembali
+// ke teks mentah Form. Lihat DOKUMENTASI-DATA.md, "Catatan 2026 S1".
 
 import { buatData2026 } from "./instrumen-2026";
 

@@ -2,8 +2,9 @@
 
 Repositori untuk **Dashboard Evaluasi Layanan PDBK**, aplikasi web Next.js
 yang memvisualisasikan hasil survei instrumen evaluasi layanan PDBK untuk
-empat kategori responden: **Guru, Kepala Sekolah, Orang Tua, dan Peserta
-Didik**.
+kategori responden **Guru, Kepala Sekolah, Orang Tua, Peserta Didik**, dan
+mulai 2026 Semester 2 juga **Teman PDBK** (teman sekelas peserta didik
+berkebutuhan khusus).
 
 Semua data **ditulis langsung di kode** (`dashboard/src/data/`, satu file per
 periode). Setiap tampilan dibangun sekali saat deploy menjadi halaman HTML
@@ -16,11 +17,11 @@ dan detail arsitektur ada di [`DOKUMENTASI-DATA.md`](DOKUMENTASI-DATA.md).
 ```
 .
 ├── dashboard/                       # Aplikasi Next.js (App Router)
-│   ├── src/data/                    # ← DATA: index.ts (daftar periode), 2026-s1.ts, 2025-s2.ts, 2025-s1.ts
+│   ├── src/data/                    # ← DATA: index.ts (daftar periode), 2026-s2.ts, 2026-s1.ts, 2025-s2.ts, 2025-s1.ts
 │   ├── src/app/                     # layout, halaman "/" & /[periode]/[instrumen], globals.css
 │   ├── src/components/              # DashboardShell, Sidebar, sections, charts, WordCloud, useTheme
 │   ├── src/lib/                     # types.ts, routes.ts
-│   ├── scripts/data-dari-sheet.mjs  # buat ulang file data dari Google Sheet (npm run data:sheet)
+│   ├── scripts/data-dari-sheet.mjs  # buat ulang file data dari CSV jawaban Form / Google Sheet (npm run data:sheet)
 │   ├── public/                      # logo-96.webp, sw.js (service worker)
 │   └── assets/                      # logo resolusi asli (tidak disajikan)
 ├── DOKUMENTASI-DATA.md              # Arsitektur & cara update data
@@ -57,7 +58,7 @@ Jalankan di dalam `dashboard/`, atau dari root (diteruskan ke `dashboard/`).
 | `npm run build` | Build produksi (semua halaman dibuat statis). |
 | `npm run start` | Jalankan hasil build produksi. |
 | `npm run lint` | ESLint. |
-| `npm run data:sheet` | Ambil respons terbaru dari Google Sheet → tulis ulang `src/data/2026-s1.ts` (`-- --cek` untuk melihat ringkasan saja). |
+| `npm run data:sheet -- --periode 2026-s2 --dari-folder <folder CSV>` | Hitung ulang data periode dari file jawaban Google Form → tulis ulang `src/data/2026-s2.ts` (tambah `--cek` untuk melihat ringkasan saja). Lihat `DOKUMENTASI-DATA.md`. |
 
 ## Tahan Internet Lambat
 
@@ -91,7 +92,11 @@ tetap bisa dipakai karena berupa tautan biasa.
 ## Privasi Data
 
 Dashboard hanya menampilkan **data agregat** dan jawaban teks bebas; kolom
-identitas di sheet (nama, asal sekolah) tidak pernah dibaca. Nama anak di
+identitas di jawaban Form (nama, asal sekolah) tidak pernah ditampilkan atau
+ditulis ke file data (kolom Nama hanya dipakai sementara untuk menyensor nama
+itu bila muncul di jawaban isian). File CSV
+jawaban Form berisi identitas responden: simpan di luar repo, jangan
+di-commit, dan jangan menaruh alamat/ID Google Form atau Drive di repo. Nama anak di
 jawaban isian disensor menjadi `*****` (lihat bagian *Sensor nama* di
 `DOKUMENTASI-DATA.md`). Jangan menambahkan informasi yang dapat
 mengidentifikasi responden (nama, NIK, NISN, kontak pribadi) ke data maupun

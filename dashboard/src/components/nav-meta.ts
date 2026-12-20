@@ -46,6 +46,13 @@ export const SECTIONS: readonly SectionMeta[] = [
       "Suara peserta didik setelah mendapat layanan asesmen: bagaimana pengalaman belajar mereka dan hal apa yang paling mereka sukai di sekolah.",
     tone: "matcha",
   },
+  {
+    key: "teman",
+    label: "Teman PDBK",
+    description:
+      "Pandangan teman sekelas peserta didik berkebutuhan khusus (PDBK): perkembangan yang mereka lihat pada temannya setelah mendapat layanan, dan hal yang paling mereka sukai di sekolah.",
+    tone: "wisteria",
+  },
 ];
 
 export const SECTION_BY_KEY = Object.fromEntries(SECTIONS.map((s) => [s.key, s])) as Record<SectionKey, SectionMeta>;

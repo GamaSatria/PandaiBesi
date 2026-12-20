@@ -15,7 +15,7 @@ export const metadata: Metadata = {
   // "Kepala Sekolah · 2026 Semester 1 | Dashboard Evaluasi Layanan PDBK".
   title: { default: SITE_TITLE, template: `%s | ${SITE_TITLE}` },
   description:
-    "Visualisasi hasil survei instrumen evaluasi layanan PDBK (Guru, Kepala Sekolah, Orang Tua, Peserta Didik).",
+    "Visualisasi hasil survei instrumen evaluasi layanan PDBK (Guru, Kepala Sekolah, Orang Tua, Peserta Didik, Teman PDBK).",
 };
 
 // Inline init script: menerapkan tema tersimpan sebelum paint (hindari FOUC).

@@ -1,8 +1,8 @@
 // Tipe data dashboard. Isi datanya sendiri ada di src/data/ (satu file per periode).
 
-export type Period = "2026-s1" | "2025-s2" | "2025-s1";
+export type Period = "2026-s2" | "2026-s1" | "2025-s2" | "2025-s1";
 
-export type SectionKey = "guru" | "kepsek" | "ortu" | "siswa";
+export type SectionKey = "guru" | "kepsek" | "ortu" | "siswa" | "teman";
 
 /**
  * Versi kuesioner yang dipakai sebuah periode. Instrumen Guru 2025 berbeda
@@ -25,6 +25,7 @@ export type DashboardData = {
   kepsek: KepsekData;
   ortu: OrtuData;
   siswa: SiswaData;
+  teman: TemanData;
 };
 
 /** Item chart berskala persen 0-100. `aspek` = label pendek, `aspekFull` = teks lengkap (tooltip/detail). */
@@ -39,7 +40,7 @@ export type GuruData = {
   pemahamanInklusif?: AspekItem[];
   /** Khusus instrumen 2025: skill yang didapat guru setelah pendampingan. */
   skillYangDidapat?: AspekItem[];
-  /** Khusus instrumen 2025: kemampuan yang dapat dilakukan PDBK (bar chart vertikal, persen 0-100). */
+  /** Khusus instrumen 2025: kemampuan yang dapat dilakukan PDBK (batang horizontal, persen 0-100). */
   chartTower?: { name: string; nameFull?: string; value: number }[];
 };
 
@@ -59,7 +60,18 @@ export type OrtuData = {
 
 export type SiswaData = {
   totalResponden: number;
+  /** Mulai 2026 Semester 2 (pertanyaan "Kelas" baru ada di Form). Kosong/tidak ada = grafik kelas tidak ditampilkan. */
+  sebaranKelas?: { kelas: string; jumlah: number }[];
   pengalamanBelajar: AspekItem[];
+  halDisukai: string[];
+};
+
+/** Instrumen Teman PDBK (teman sekelas peserta didik berkebutuhan khusus), mulai 2026 Semester 2. */
+export type TemanData = {
+  totalResponden: number;
+  sebaranKelas: { kelas: string; jumlah: number }[];
+  /** Perkembangan yang terlihat pada teman PDBK; `nilai` = persen responden, `jumlah` = banyaknya. */
+  perkembangan: (AspekItem & { jumlah: number })[];
   halDisukai: string[];
 };
 
@@ -74,3 +86,4 @@ export const EMPTY_GURU: GuruData = {
 export const EMPTY_KEPSEK: KepsekData = { totalResponden: 0, sebaranJenjang: [], dampakProgram: [], saran: [] };
 export const EMPTY_ORTU: OrtuData = { totalResponden: 0, capaianManfaat: [], perubahanPositif: [] };
 export const EMPTY_SISWA: SiswaData = { totalResponden: 0, pengalamanBelajar: [], halDisukai: [] };
+export const EMPTY_TEMAN: TemanData = { totalResponden: 0, sebaranKelas: [], perkembangan: [], halDisukai: [] };
