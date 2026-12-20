@@ -1,183 +1,220 @@
-# Dokumentasi Arsitektur Data Dashboard PDBK
+# Dokumentasi Data Dashboard PDBK
 
 ## Ringkasan
 
-Dashboard Evaluasi Layanan PDBK memiliki **3 periode data** dengan **dua sumber data berbeda**:
+Semua data dashboard **ditulis langsung di kode** (folder `dashboard/src/data/`),
+satu file per periode. Tidak ada database dan tidak ada pengambilan data ke
+Google Sheets saat halaman dibuka: setiap tampilan dibangun **sekali saat
+deploy** menjadi halaman HTML statis, lalu disajikan dari CDN Vercel. Hasilnya
+cepat, tetap tampil walau Google Sheets/Apps Script sedang bermasalah, dan
+angka yang tampil selalu sama dengan yang ada di file.
 
-| Periode | Sumber Data | Bagian Tersedia |
+| Periode | File data | Instrumen | Sumber angka |
+|---|---|---|---|
+| **2026 Semester 1** | `src/data/2026-s1.ts` | Guru, Kepala Sekolah, Orang Tua, Peserta Didik | Disamakan dengan pandai-besi2 (snapshot 20 Des 2026): 14 / 2 / 22 / 24 responden |
+| **2025 Semester 2** | `src/data/2025-s2.ts` | Guru | Ringkasan Google Form (76 responden) |
+| **2025 Semester 1** | `src/data/2025-s1.ts` | Guru | Ringkasan Google Form (17 responden) |
+
+> **Kenapa dulu statistik 2026 hilang?** Versi lama membaca Google Sheet saat
+> halaman dibuka dan mencari kolom berdasarkan **judul pertanyaan persis**.
+> Judul empat pertanyaan pilihan di Google Form kemudian diubah (mis.
+> "program dari perguruan tinggi" → "program pendampingan dari mitra",
+> "layanan asesmen" → "bantuan/layanan"), sehingga kolomnya tidak ditemukan
+> dan grafiknya diam-diam tampil kosong/0%. Sekarang data ditulis di kode, dan
+> skrip pembaruan (`npm run data:sheet`) **berhenti dengan pesan jelas** bila
+> judul atau opsi pertanyaan berubah.
+
+---
+
+## Struktur file
+
+```
+dashboard/
+├── src/data/                 ← SEMUA DATA ADA DI SINI
+│   ├── index.ts              # daftar periode (urutan menu, periode default)
+│   ├── 2026-s1.ts            # data 2026 Semester 1
+│   ├── 2025-s2.ts            # data 2025 Semester 2
+│   ├── 2025-s1.ts            # data 2025 Semester 1
+│   ├── instrumen-2026.ts     # format data instrumen 2026 + hitung persen/urutan/label
+│   └── instrumen-2025.ts     # format data instrumen 2025 (opsi pertanyaan + hitung persen)
+├── src/lib/
+│   ├── types.ts              # tipe data (Period, DashboardData, …)
+│   └── routes.ts             # alamat tiap tampilan, mis. /2026-s1/kepsek
+├── src/app/
+│   ├── layout.tsx            # kerangka HTML, font, tema, pendaftaran service worker
+│   ├── page.tsx              # halaman "/" (2026 S1 · Guru)
+│   └── [periode]/[instrumen]/page.tsx   # halaman statis per tampilan
+├── src/components/           # tampilan: DashboardShell, Sidebar, sections, charts, WordCloud
+├── scripts/data-dari-sheet.mjs   # buat ulang file data dari Google Sheet
+├── public/sw.js              # service worker (simpanan offline)
+├── public/logo-96.webp       # logo (3 KB)
+└── assets/logo-asli-1200.webp    # logo resolusi asli (tidak ikut disajikan)
+```
+
+### Alur data
+
+```
+src/data/2026-s1.ts  ─┐
+src/data/2025-s*.ts  ─┼─► src/data/index.ts (PERIODS) ─► DashboardShell ─► halaman statis per tampilan
+                      │     buatData2026 / buatData2025:
+                      │     hitung persen, urutkan, label pendek
+```
+
+File periode cukup berisi **jumlah responden** yang memilih tiap opsi dan
+**teks jawaban** isian. Persentase (`Math.round(jumlah / total × 100)`),
+urutan dari yang terbanyak, dan label pendek dihitung otomatis.
+
+### Alamat tiap tampilan
+
+Setiap kombinasi periode + instrumen punya halaman sendiri, mis.
+`/2026-s1/kepsek`, `/2026-s1/ortu`, `/2025-s2/guru`. Halaman `/` = periode
+teratas di `index.ts` + Guru. Alamat yang tidak ada (mis. `/2025-s1/kepsek`)
+menghasilkan 404. Menu memakai tautan biasa, jadi tetap berfungsi walau
+JavaScript belum termuat; setelah JavaScript siap, pindah tampilan terjadi
+seketika tanpa memuat ulang halaman.
+
+---
+
+## Cara update data 2026 Semester 1
+
+### Cara A — otomatis dari Google Sheet (disarankan)
+
+Prasyarat sekali saja: `dashboard/.env.local` berisi `APPS_SCRIPT_URL`
+(lihat `dashboard/.env.example`).
+
+```bash
+cd dashboard
+npm run data:sheet -- --cek     # lihat ringkasan dulu (file tidak diubah)
+npm run data:sheet              # tulis ulang src/data/2026-s1.ts
+git diff                        # periksa perubahan, terutama sensor nama
+npm run build                   # pastikan build lolos
+git commit -am "Update data 2026 S1" && git push   # Vercel deploy otomatis
+```
+
+Skrip mengambil keempat tab (Guru, Kepsek, Ortu, Siswa), menghitung jumlah
+pemilih tiap opsi, membuang isian kosong ("-", "tidak ada", …), menyensor
+nama, lalu menulis file data dengan format yang sama. Guru yang mengajar
+beberapa kelas (mis. "Kelas 7, Kelas 8") dihitung di setiap kelasnya. Skrip **berhenti tanpa
+mengubah file** bila:
+
+- sebuah tab gagal diambil atau kosong;
+- kolom pertanyaan tidak ditemukan (judul pertanyaan di Form diubah) — pesan
+  error menampilkan daftar kolom yang ada; sesuaikan `KOLOM` di
+  `scripts/data-dari-sheet.mjs`;
+- ada jawaban pilihan yang tidak cocok dengan daftar opsi (teks opsi di Form
+  diubah, atau isian "Lainnya") — sesuaikan `OPSI` di skrip, atau jalankan
+  dengan `--abaikan-tak-dikenal`.
+
+Opsi lain: `--periode 2026-s2` (tulis ke file periode lain),
+`--dari-folder <folder>` (baca `guru.json`, `kepsek.json`, `ortu.json`,
+`siswa.json` tanpa internet).
+
+### Cara B — edit manual
+
+Buka `dashboard/src/data/2026-s1.ts`, ubah angka `totalResponden`, `jumlah`
+tiap opsi, atau teks jawaban, lalu commit & push. Label pendek (`singkat`)
+boleh dihapus; bila kosong dibuat otomatis dari 3 kata pertama.
+
+### Sensor nama
+
+Jawaban isian bisa memuat nama anak. Saat `npm run data:sheet`:
+
+- kata setelah "ananda", "an.", "bernama", atau "namanya" disensor otomatis
+  menjadi `*****`;
+- nama yang diketahui disensor di mana pun muncul: daftar tetap di
+  `NAMA_DISENSOR` (skrip) **ditambah** `REDACT_NAMES=nama1,nama2` di
+  `dashboard/.env.local`. Simpan nama baru di `.env.local` saja (tidak ikut
+  ke GitHub), jangan di kode.
+
+Tetap periksa `git diff` sebelum commit: nama yang ditulis tanpa pengantar
+dan belum terdaftar tidak bisa dikenali otomatis.
+
+---
+
+## Menambah periode baru (mis. 2026 Semester 2)
+
+1. Tambahkan kodenya ke tipe `Period` di `src/lib/types.ts`:
+   `export type Period = "2026-s2" | "2026-s1" | "2025-s2" | "2025-s1";`
+2. Buat file datanya: `npm run data:sheet -- --periode 2026-s2`
+   (atau salin `2026-s1.ts` menjadi `2026-s2.ts` dan ganti nama
+   konstanta menjadi `DATA_2026_S2`).
+3. Daftarkan di `PERIODS` pada `src/data/index.ts` — taruh **paling atas**
+   agar menjadi periode default di halaman `/`:
+   ```ts
+   import { DATA_2026_S2 } from "./2026-s2";
+   { key: "2026-s2", label: "2026 Semester 2", versi: 2026, sections: ["guru", "kepsek", "ortu", "siswa"], data: DATA_2026_S2 },
+   ```
+4. `npm run build`, commit & push. Halaman `/2026-s2/...` dibuat otomatis;
+   alamat periode lama (mis. `/2026-s1/guru`) tetap berlaku.
+
+Periode dengan instrumen versi 2025 (Guru saja, grafik segilima): pakai
+`buatData2025` seperti di `2025-s1.ts` dan isi `versi: 2025`.
+
+## Update data 2025
+
+Buka `2025-s1.ts` / `2025-s2.ts`, ubah `totalResponden`, `sebaranKelas`, atau
+jumlah pemilih di `regulasi` / `skill` / `kemampuan`. Teks opsi ada di
+`instrumen-2025.ts` (`REGULASI`, `SKILL_GURU`, `KEMAMPUAN_PDBK`) dan berlaku
+untuk kedua semester. Opsi yang tidak diisi angkanya tidak ditampilkan.
+
+---
+
+## Tampilan 2025 vs 2026
+
+`GuruSection` menampilkan grafik berbeda sesuai `versi` periode di `index.ts`:
+
+| Bagian | versi 2025 | versi 2026 |
 |---|---|---|
-| **2026 Semester 1** | Dinamis — Google Sheets via Apps Script Web App | Guru, Kepsek, Ortu, Siswa |
-| **2025 Semester 2** | **Statis** — hardcoded di `data-2025.ts` | Guru saja |
-| **2025 Semester 1** | **Statis** — hardcoded di `data-2025.ts` | Guru saja |
+| Sebaran Guru per Kelas | donut | batang |
+| Pemahaman / Keterampilan | segilima (regulasi) | batang horizontal (keterampilan) |
+| Skill yang Didapat | segilima | — |
+| Kemampuan Siswa/i | kolom | — |
+| Pendampingan yang Masih Dibutuhkan | — | daftar bernomor |
+
+Catatan: kartu **Kata Unik** (Peserta Didik) dihitung otomatis dari jawaban
+(46 untuk data 2026 S1); pandai-besi2 menuliskan angka tetap 21.
 
 ---
 
-## Perbedaan Utama: Data Dinamis vs Statis
+## Kinerja di internet lambat
 
-### 2026 S1 (Dinamis)
+- Halaman statis dari CDN, tanpa menunggu database/Google Sheets.
+- CSS disisipkan di HTML (`experimental.inlineCss` di `next.config.ts`):
+  halaman langsung tampil rapi tanpa unduhan CSS terpisah.
+- Isi halaman sudah lengkap di HTML: angka & grafik terlihat sebelum
+  JavaScript selesai diunduh; menu (termasuk menu HP berbasis `<details>`)
+  tetap berfungsi tanpa JavaScript.
+- Logo kecil (96×96 px, 3 KB) disajikan sebagai file statis dengan cache 1 tahun,
+  tanpa layanan optimasi gambar.
+- **Service worker** (`public/sw.js`): setelah kunjungan pertama, halaman,
+  JS/CSS, font, dan logo tersimpan di perangkat. Kunjungan berikutnya tetap
+  mengambil versi terbaru bila jaringan menjawab dalam 3 detik; bila tidak
+  (sinyal sangat lemah/offline), salinan tersimpan langsung ditampilkan.
+  Permintaan halaman dimulai sambil service worker bersiap (*navigation
+  preload*), jadi tidak menambah jeda saat jaringan normal.
+  Alamat yang belum pernah dibuka saat offline diarahkan ke halaman petunjuk
+  dengan tautan ke halaman utama (dari sana semua tampilan tetap bisa dibuka).
 
-- Data diambil dari **Google Sheets** pada setiap request halaman.
-- Proses: Google Form → Google Sheets → Apps Script Web App (JSON API) → `loadDashboardData()` di `dashboard/src/lib/data.ts`.
-- Mencakup **4 bagian**: Guru, Kepala Sekolah, Orang Tua, Siswa.
-- Endpoint API dan nama tab sheet dikonfigurasi via variabel environment di `dashboard/.env.local`.
-- Keempat tab diambil paralel dengan **timeout 15 detik** per tab. Selama data diambil, halaman menampilkan "Memuat data…" (streaming via `<Suspense>` di `page.tsx`).
-- **Jika `APPS_SCRIPT_URL` kosong, tab gagal diambil, atau tab belum punya respons**, bagian tersebut tampil **kosong** (0 responden, "Belum ada data"). Dashboard tidak pernah menampilkan angka contoh. Penyebabnya tercatat di log server (`[err] …` / `[warn] …`).
+Hasil uji kecepatan (versi lama vs baru): lihat `README.md`, bagian
+*Tahan Internet Lambat*.
 
-### 2025 S1 & S2 (Statis)
+### Service worker: perawatan
 
-- Data **hardcoded** langsung di file TypeScript.
-- **Tidak ada fetch ke API / Google Sheets** — data sudah ada di kode.
-- Hanya mencakup **bagian Guru** (tidak ada Kepsek, Ortu, Siswa).
-- Tujuan: data historis yang sudah final dan tidak akan berubah, sehingga langsung di-push ke GitHub sebagai bagian dari kode sumber.
+- Mengubah **data** tidak perlu menyentuh `sw.js`: pengunjung otomatis
+  mendapat versi baru saat online.
+- Mengubah **strategi** di `sw.js`: naikkan `VERSION` (mis. `"v2"`) agar
+  simpanan lama dibersihkan.
+- Darurat (ingin mematikan service worker untuk semua pengunjung): ganti isi
+  `public/sw.js` dengan kode di bawah, hapus skrip pendaftaran di
+  `src/app/layout.tsx`, lalu deploy.
 
----
-
-## Struktur Tipe Data (`dashboard/src/lib/types.ts`)
-
-```typescript
-type Period = "2026-s1" | "2025-s2" | "2025-s1";
-
-// Mapping periode → bagian yang tampil di sidebar
-const PERIOD_SECTIONS: Record<Period, SectionKey[]> = {
-  "2026-s1": ["guru", "kepsek", "ortu", "siswa"],
-  "2025-s2": ["guru"],
-  "2025-s1": ["guru"],
-};
-```
-
-`types.ts` juga berisi `EMPTY_GURU`, `EMPTY_KEPSEK`, `EMPTY_ORTU`, `EMPTY_SISWA`: bagian tanpa data yang dipakai periode 2025 (Kepsek/Ortu/Siswa) dan oleh loader saat sheet gagal diambil.
-
-### Field `DashboardData`
-
-| Tipe | Deskripsi | Ada di 2025? |
-|---|---|---|
-| `GuruData` | Total responden, sebaran kelas, capaian keterampilan, kebutuhan pendampingan, pemahaman inklusif | ✅ Ya |
-| `KepsekData` | Total responden, sebaran jenjang, dampak program (`sesudah` = % kepsek yang memilih, `sesudahCount` = jumlahnya), saran | ❌ Tidak |
-| `OrtuData` | Total responden, capaian manfaat, perubahan positif (testimoni) | ❌ Tidak |
-| `SiswaData` | Total responden, pengalaman belajar, hal disukai (jawaban teks utuh) | ❌ Tidak |
-
-**Catatan khusus `GuruData` untuk 2025:**
-- Field `pemahamanInklusif`, `skillYangDidapat`, dan `chartTower` hanya ada di periode 2025 (field optional, tidak ada di 2026).
-- `pemahamanInklusif` dan `skillYangDidapat` adalah data chart segilima (PolarAreaChart) bentuk `AspekItem[]` = `{ aspek, aspekFull?, nilai }[]` dengan skala nilai 0-100.
-- `chartTower` adalah data bar chart vertikal (BarChartCard) bentuk `{ name, nameFull?, value }[]`.
-- Field `capaianKeterampilan` dan `kebutuhanPendampingan` selalu kosong di 2025 (tidak ditampilkan).
-
----
-
-## Format Data 2025 (`dashboard/src/lib/data-2025.ts`)
-
-Teks opsi setiap pertanyaan (label pendek + teks lengkap) didefinisikan **sekali** di daftar opsi:
-
-| Daftar opsi | Pertanyaan | Dipakai untuk |
-|---|---|---|
-| `REGULASI` | Pemahaman guru tentang regulasi pendidikan inklusif | `pemahamanInklusif` |
-| `SKILL_GURU` | Skill yang didapat guru setelah pendampingan | `skillYangDidapat` |
-| `KEMAMPUAN_PDBK` | Kemampuan yang dapat dilakukan PDBK | `chartTower` |
-
-Setiap semester hanya berisi **jumlah responden yang memilih** tiap opsi (angka dari ringkasan Google Form). Persentase dihitung otomatis: `Math.round((dipilih / totalResponden) * 100)`.
-
-```typescript
-export const DATA_2025_S1 = build2025({
-  totalResponden: 17,
-  sebaranKelas: [{ kelas: "Kelas 1", jumlah: 4 }, /* … */],
-  regulasi: { uu20: 6, uu8: 8, permen48: 6, perda4: 6, pergub40: 8 },
-  skill: { mengenali: 15, penanganan: 11, strategi: 9, pembelajaran: 9, penilaian: 9 },
-  kemampuan: { wajahSenang: 16, percayaDiri: 13, /* … */ },
-});
-```
-
-Urutan item di chart mengikuti urutan daftar opsi. Opsi yang tidak diisi angkanya tidak ditampilkan (contoh: 2025 S2 tidak mengisi `percayaDiri`, `keToilet`, `ikutiAturan`).
-
-### Contoh: Chart Segilima "Skill yang Di Dapat" (2025 S1)
-
-| Key | Label pendek (`aspek`) | Teks lengkap (`aspekFull`, tooltip) | Dipilih | Nilai (%) |
-|---|---|---|---|---|
-| `mengenali` | Mengenali Jenis PDBK... | Mengenali jenis PDBK | 15 | 88 |
-| `penanganan` | Cara Penanganan PDBK... | Mengetahui cara penanganan PDBK | 11 | 65 |
-| `strategi` | Strategi Pembelajaran... | Mengetahui cara menyusun strategi pembelajaran bagi PDBK | 9 | 53 |
-| `pembelajaran` | Pembelajaran Sesuai... | Mampu memberikan pembelajaran sesuai kondisi PDBK | 9 | 53 |
-| `penilaian` | Penilaian Hasil Belajar... | Mampu memberikan penilaian hasil belajar PDBK | 9 | 53 |
-
-**Konvensi label:** agar label chart tidak tumpang tindih, `aspek` dipendekkan menjadi sekitar 3 kata + akhiran `...`, sedangkan teks lengkap disimpan di `aspekFull`. Teks lengkap ini muncul sebagai tooltip saat label di-hover, dan sebagai panel detail saat label/bar diketuk (lihat `PolarAngleTick` & `DetailPanel` di `charts.tsx`).
-
----
-
-## Loader 2026 S1 (`dashboard/src/lib/data.ts`)
-
-- Teks header kolom Google Form yang dibaca loader dikumpulkan di konstanta `COL`. Pencocokan header toleran terhadap spasi ganda/spasi di akhir. **Jika pertanyaan di form diubah, cukup sesuaikan `COL`.** Header yang tidak ditemukan dicatat di log sebagai `[warn] kolom tidak ditemukan: …`.
-- Kolom identitas (Nama, Asal sekolah, Timestamp) **tidak dibaca**.
-- Jawaban checkbox Guru/Ortu/Siswa dipecah per koma. Jawaban checkbox Kepala Sekolah **tidak** dipecah, karena opsi "Kolaborasi antara sekolah, orang tua, dan …" mengandung koma. Jawaban utuh dicocokkan ke 5 opsi tetap di `KEPSEK_DAMPAK_OPTIONS`.
-- Jawaban teks bebas (kebutuhan, saran, testimoni, hal disukai) dibuang jika kosong/placeholder (`-`, `...`, `n/a`, `tidak ada`, dll).
-- Nama orang di jawaban teks bebas disensor menjadi `*****` di server (`lib/redact.ts`) sebelum dikirim ke browser. Nama yang diketahui didaftarkan di `NAMES` (atau env `REDACT_NAMES="nama1,nama2"`); kata setelah "ananda", "bernama", atau "namanya" disensor otomatis. Jika ada nama baru muncul di testimoni, tambahkan ke daftar tersebut.
-
----
-
-## Lokasi File
-
-```
-dashboard/src/lib/
-├── types.ts              # Definisi tipe data, konstanta periode, seksi kosong
-├── data.ts               # Loader data dinamis (Google Sheets) — untuk 2026 S1
-└── data-2025.ts          # Data statis 2025 S1 & S2 (Guru only)
-
-dashboard/src/components/
-├── DashboardShell.tsx    # Komponen utama: resolve data berdasarkan periode aktif
-├── Sidebar.tsx           # Sidebar desktop, menu mobile, toggle tema
-├── sections.tsx          # GuruSection, KepsekSection, OrtuSection, SiswaSection
-├── nav-meta.ts           # Daftar instrumen: label, ikon, subjudul, nada warna
-├── charts.tsx            # Card, Stat, dan grafik ringan HTML/SVG (batang, kolom, donut, radar)
-├── WordCloud.tsx         # Word cloud (HTML) + countUniqueWords
-└── useTheme.ts           # Hook tema terang/gelap
-```
-
-### Alur Resolusi Data (`DashboardShell.tsx`)
-
-```typescript
-// Periode berdata statis; yang tidak terdaftar (2026 S1) memakai data server.
-const STATIC_DATA: Partial<Record<Period, DashboardData>> = {
-  "2025-s2": DATA_2025_S2,
-  "2025-s1": DATA_2025_S1,
-};
-const resolvedData = STATIC_DATA[activePeriod] ?? data;
-```
-
----
-
-## Cara Mengupdate Data
-
-### Update Data 2026 S1
-1. Edit/respon Google Form yang terhubung ke Google Sheets.
-2. Data otomatis diperbarui di belakang layar paling lambat ±1 menit setelah ada respons baru (ISR, `revalidate = 60` di `app/page.tsx`). Bila Google Sheets gagal diambil, halaman tetap menampilkan data terakhir yang berhasil dan mencoba lagi pada kunjungan berikutnya.
-3. Jika teks pertanyaan di form berubah, sesuaikan konstanta `COL` di `data.ts`. Jika nama tab berubah, sesuaikan `*_TAB` di `.env.local`.
-
-### Update Data 2025 S1 atau S2
-1. Buka `dashboard/src/lib/data-2025.ts`.
-2. Ubah angka `totalResponden`, `sebaranKelas`, atau jumlah pemilih di `regulasi` / `skill` / `kemampuan` pada `DATA_2025_S1` / `DATA_2025_S2`.
-3. Untuk mengubah teks opsi, edit daftar opsi (`REGULASI`, `SKILL_GURU`, `KEMAMPUAN_PDBK`); perubahan berlaku untuk kedua semester.
-4. Commit dan push ke GitHub — karena data statis, perubahan baru efektif setelah deploy.
-
-### Menambahkan Periode Baru (misal 2024 S1)
-1. Tambah `"2024-s1"` ke tipe `Period` di `types.ts`, lalu tambah entry di `PERIODS` dan `PERIOD_SECTIONS` (jika hanya Guru: `["guru"]`).
-2. Jika instrumennya sama dengan 2025, tambahkan `export const DATA_2024_S1 = build2025({ … })` (di `data-2025.ts` atau file baru dengan pola yang sama).
-3. Daftarkan di `STATIC_DATA` pada `DashboardShell.tsx`.
-4. Jika layout Guru-nya mengikuti versi 2025, tambahkan periode tersebut ke kondisi `is2025` di `GuruSection` (`sections.tsx`).
-
----
-
-## Rendering Khusus 2025 vs 2026 (di `sections.tsx`)
-
-Komponen `GuruSection` memiliki rendering berbeda berdasarkan periode:
-
-| Komponen | 2025 | 2026 |
-|---|---|---|
-| Sebaran Guru per Kelas | **PieChart** | **BarChart** |
-| Keterampilan / Pemahaman | **PolarAreaChart** (pemahaman inklusif) | **HorizontalBarChart** (capaian keterampilan) |
-| Skill yang Di Dapat | **PolarAreaChart** (skillYangDidapat) | — (tidak ada) |
-| Kemampuan Siswa/i | **BarChartCard** (chartTower) | — (tidak ada) |
-| Kebutuhan Pendampingan | — (tidak ada) | `NumberedList` (diisi dari Google Sheets) |
-
-Hal ini dikontrol oleh flag `is2025` di dalam `GuruSection`:
-```typescript
-const is2025 = period === "2025-s1" || period === "2025-s2";
-```
-Label "Bagian 1 dari N" dihitung otomatis dari jumlah bagian di `PERIOD_SECTIONS`.
+  ```js
+  self.addEventListener("install", () => self.skipWaiting());
+  self.addEventListener("activate", (e) =>
+    e.waitUntil((async () => {
+      for (const k of await caches.keys()) await caches.delete(k);
+      await self.registration.unregister();
+      for (const c of await self.clients.matchAll()) c.navigate(c.url);
+    })()),
+  );
+  ```

@@ -1,83 +1,98 @@
 # PandaiBesi
 
-Repositori untuk **Dashboard Evaluasi Layanan PDBK** — aplikasi web Next.js
+Repositori untuk **Dashboard Evaluasi Layanan PDBK**, aplikasi web Next.js
 yang memvisualisasikan hasil survei instrumen evaluasi layanan PDBK untuk
 empat kategori responden: **Guru, Kepala Sekolah, Orang Tua, dan Peserta
 Didik**.
 
-Data periode berjalan (2026 S1) diambil dari Google Sheets lalu disajikan
-sebagai halaman statis yang diperbarui otomatis di belakang layar
-(ISR, `revalidate = 60`): halaman terbuka instan, respons Google Form baru
-muncul paling lambat ±1 menit, dan bila Google Sheets sedang gagal data
-terakhir yang berhasil tetap ditampilkan. Data periode 2025 bersifat statis.
-Detail arsitektur data ada di [`DOKUMENTASI-DATA.md`](DOKUMENTASI-DATA.md).
+Semua data **ditulis langsung di kode** (`dashboard/src/data/`, satu file per
+periode). Setiap tampilan dibangun sekali saat deploy menjadi halaman HTML
+statis dan disajikan dari CDN Vercel, tanpa database dan tanpa menunggu
+Google Sheets saat halaman dibuka. Cara memperbarui data, menambah periode,
+dan detail arsitektur ada di [`DOKUMENTASI-DATA.md`](DOKUMENTASI-DATA.md).
 
 ## Struktur Proyek
 
 ```
 .
-├── dashboard/                    # Aplikasi Next.js (App Router)
-│   ├── public/                   # Logo (webp + fallback jpg)
-│   └── src/
-│       ├── app/                  # layout.tsx, page.tsx, globals.css
-│       ├── components/           # DashboardShell, Sidebar, sections, charts, WordCloud, useTheme
-│       └── lib/                  # types.ts, data.ts (loader Google Sheets), data-2025.ts (data statis)
-├── DOKUMENTASI-DATA.md           # Arsitektur & cara update data
-└── package.json                  # Shortcut script → dashboard/ (tanpa dependensi)
+├── dashboard/                       # Aplikasi Next.js (App Router)
+│   ├── src/data/                    # ← DATA: index.ts (daftar periode), 2026-s1.ts, 2025-s2.ts, 2025-s1.ts
+│   ├── src/app/                     # layout, halaman "/" & /[periode]/[instrumen], globals.css
+│   ├── src/components/              # DashboardShell, Sidebar, sections, charts, WordCloud, useTheme
+│   ├── src/lib/                     # types.ts, routes.ts
+│   ├── scripts/data-dari-sheet.mjs  # buat ulang file data dari Google Sheet (npm run data:sheet)
+│   ├── public/                      # logo-96.webp, sw.js (service worker)
+│   └── assets/                      # logo resolusi asli (tidak disajikan)
+├── DOKUMENTASI-DATA.md              # Arsitektur & cara update data
+└── package.json                     # Shortcut script → dashboard/ (tanpa dependensi)
 ```
 
 ## Teknologi
 
-- **Next.js** 16 (App Router, Turbopack)
-- **React** 19
-- **TypeScript** 5
-- **Tailwind CSS** 4
-- **lucide-react** — ikon
+- **Next.js** 16 (App Router, Turbopack), **React** 19, **TypeScript** 5
+- **Tailwind CSS** 4, **lucide-react** (ikon)
 - Grafik dibuat sendiri dengan HTML/SVG (`components/charts.tsx`), tanpa pustaka chart
 
-## Prasyarat
-
-- Node.js 20+ dan npm.
-
 ## Menjalankan Lokal
+
+Prasyarat: Node.js 20+ dan npm.
 
 ```bash
 cd dashboard
 npm install
-cp .env.example .env.local     # lalu isi APPS_SCRIPT_URL
-npm run dev                    # buka http://localhost:3000
+npm run dev        # buka http://localhost:3000
 ```
 
-Tanpa `APPS_SCRIPT_URL`, periode 2026 S1 tampil kosong; periode 2025 tetap
-tampil karena datanya statis.
+Tidak perlu variabel lingkungan apa pun untuk menjalankan atau men-deploy
+dashboard. `dashboard/.env.local` (lihat `.env.example`) hanya dipakai oleh
+`npm run data:sheet` dan **tidak boleh** di-commit.
 
 ## Perintah
 
 Jalankan di dalam `dashboard/`, atau dari root (diteruskan ke `dashboard/`).
 
-| Perintah         | Fungsi                              |
-|------------------|-------------------------------------|
-| `npm run dev`    | Jalankan server development.        |
-| `npm run build`  | Build untuk produksi.               |
-| `npm run start`  | Jalankan hasil build produksi.      |
-| `npm run lint`   | Jalankan ESLint.                    |
-
-## Konfigurasi Environment
-
-Daftar variabel lingkungan ada di `dashboard/.env.example`:
-
-| Variabel | Fungsi |
+| Perintah | Fungsi |
 |---|---|
-| `APPS_SCRIPT_URL` | URL Apps Script Web App yang menyajikan Google Sheet sebagai JSON. |
-| `GURU_TAB`, `KEPSEK_TAB`, `ORTU_TAB`, `SISWA_TAB` | Opsional — nama tab sheet jika berbeda dari default `Form Responses 1`–`4`. |
+| `npm run dev` | Server development. |
+| `npm run build` | Build produksi (semua halaman dibuat statis). |
+| `npm run start` | Jalankan hasil build produksi. |
+| `npm run lint` | ESLint. |
+| `npm run data:sheet` | Ambil respons terbaru dari Google Sheet → tulis ulang `src/data/2026-s1.ts` (`-- --cek` untuk melihat ringkasan saja). |
 
-`dashboard/.env.local` **tidak boleh** di-commit — file ini sudah masuk
-`.gitignore`.
+## Tahan Internet Lambat
+
+Informasi dashboard dibuat tetap cepat terbuka walau sinyal buruk:
+
+- halaman statis dari CDN, CSS disisipkan langsung di HTML;
+- angka & grafik sudah ada di HTML, jadi terlihat sebelum JavaScript selesai
+  diunduh, dan menu tetap berfungsi tanpa JavaScript;
+- setelah kunjungan pertama, service worker menyimpan halaman di perangkat:
+  kunjungan berikutnya tetap terbuka walau sinyal sangat lemah atau offline.
+
+Hasil uji lokal 20 Desember 2026: HP 390×844 dengan CPU 4× lebih lambat,
+HTTPS + HTTP/2 + brotli seperti Vercel, jaringan disimulasikan termasuk jabat
+tangan HTTPS. Angka = waktu sampai angka/teks dashboard terlihat (median 3
+kali, GPRS 1 kali).
+
+| Jaringan | Versi lama | Versi baru |
+|---|---|---|
+| 4G lambat (RTT 150 ms, 1,6 Mbps) | 1,2 dtk | 1,2 dtk |
+| 3G lambat (RTT 2 dtk, 400 kbps) | 9,2 dtk | 6,7 dtk |
+| 2G/EDGE (RTT 800 ms, 280 kbps) | 4,9 dtk | 3,1 dtk |
+| GPRS (RTT 500 ms, 50 kbps) | 10,5 dtk | 5,2 dtk |
+| Kunjungan ulang, jaringan terburuk | 6,3 dtk | ≤ 3,2 dtk |
+| Offline (halaman pernah dibuka) | tidak terbuka | 0,2 dtk |
+
+Total unduhan kunjungan pertama ±170 KB untuk kedua versi, jadi waktu sampai
+JavaScript selesai (±2 dtk di 4G lambat, ±12 dtk di 3G lambat, ±31 dtk di
+GPRS) hampir sama. Bedanya, isi dashboard sudah terbaca sebelum itu, dan menu
+tetap bisa dipakai karena berupa tautan biasa.
 
 ## Privasi Data
 
-Aplikasi ini menampilkan hasil survei evaluasi layanan PDBK. Dashboard hanya
-menampilkan **data agregat** dan jawaban teks bebas; kolom identitas di sheet
-(mis. nama, asal sekolah) tidak dibaca oleh loader. Jangan menambahkan
-informasi yang dapat mengidentifikasi responden secara langsung (mis. nama,
-NIK, NISN, atau kontak pribadi) ke tampilan dashboard.
+Dashboard hanya menampilkan **data agregat** dan jawaban teks bebas; kolom
+identitas di sheet (nama, asal sekolah) tidak pernah dibaca. Nama anak di
+jawaban isian disensor menjadi `*****` (lihat bagian *Sensor nama* di
+`DOKUMENTASI-DATA.md`). Jangan menambahkan informasi yang dapat
+mengidentifikasi responden (nama, NIK, NISN, kontak pribadi) ke data maupun
+kode.

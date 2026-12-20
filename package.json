@@ -3,6 +3,7 @@
     "dev": "npm --prefix dashboard run dev",
     "build": "npm --prefix dashboard run build",
     "start": "npm --prefix dashboard run start",
-    "lint": "npm --prefix dashboard run lint"
+    "lint": "npm --prefix dashboard run lint",
+    "data:sheet": "npm --prefix dashboard run data:sheet --"
   }
 }

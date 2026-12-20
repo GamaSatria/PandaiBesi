@@ -7,7 +7,7 @@ export type SectionMeta = {
   key: SectionKey;
   /** Nama responden; dipakai di menu dan judul halaman. */
   label: string;
-  /** Pengantar di bawah judul: siapa yang mengisi & apa yang ditampilkan. Disusun dari pertanyaan survei (lib/data.ts). */
+  /** Pengantar di bawah judul: siapa yang mengisi & apa yang ditampilkan. Disusun dari pertanyaan survei (lihat scripts/data-dari-sheet.mjs). */
   description: string;
   /** Pengantar khusus periode arsip (2025) bila instrumennya berbeda. */
   archiveDescription?: string;

@@ -1,23 +1,23 @@
+// Tipe data dashboard. Isi datanya sendiri ada di src/data/ (satu file per periode).
+
 export type Period = "2026-s1" | "2025-s2" | "2025-s1";
-
-export type PeriodMeta = {
-  key: Period;
-  label: string;
-};
-
-export const PERIODS: PeriodMeta[] = [
-  { key: "2026-s1", label: "2026 Semester 1" },
-  { key: "2025-s2", label: "2025 Semester 2" },
-  { key: "2025-s1", label: "2025 Semester 1" },
-];
 
 export type SectionKey = "guru" | "kepsek" | "ortu" | "siswa";
 
-/** Map period → sections visible in the sidebar menu. */
-export const PERIOD_SECTIONS: Record<Period, SectionKey[]> = {
-  "2026-s1": ["guru", "kepsek", "ortu", "siswa"],
-  "2025-s2": ["guru"],
-  "2025-s1": ["guru"],
+/**
+ * Versi kuesioner yang dipakai sebuah periode. Instrumen Guru 2025 berbeda
+ * pertanyaannya dengan 2026, jadi tampilannya juga berbeda (lihat GuruSection).
+ */
+export type VersiInstrumen = 2025 | 2026;
+
+export type PeriodMeta = {
+  key: Period;
+  /** Teks di menu, mis. "2026 Semester 1". */
+  label: string;
+  versi: VersiInstrumen;
+  /** Instrumen yang tersedia (tampil aktif di menu) pada periode ini. */
+  sections: SectionKey[];
+  data: DashboardData;
 };
 
 export type DashboardData = {
@@ -63,8 +63,8 @@ export type SiswaData = {
   halDisukai: string[];
 };
 
-// Seksi tanpa data: dipakai periode yang tidak punya instrumen tsb, dan oleh
-// loader saat sheet gagal diambil / belum ada respons.
+// Seksi tanpa data: dipakai periode yang tidak punya instrumen tsb (mis. 2025
+// hanya punya instrumen Guru).
 export const EMPTY_GURU: GuruData = {
   totalResponden: 0,
   sebaranKelas: [],

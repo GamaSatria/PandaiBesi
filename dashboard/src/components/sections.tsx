@@ -1,6 +1,6 @@
 "use client";
 
-import type { GuruData, KepsekData, OrtuData, SiswaData, Period } from "@/lib/types";
+import type { GuruData, KepsekData, OrtuData, SiswaData, VersiInstrumen } from "@/lib/types";
 import { WordCloud, countUniqueWords } from "@/components/WordCloud";
 import { BarList, Card, ColumnChart, DonutChart, EmptyState, RadarChart, Stat } from "./charts";
 
@@ -85,9 +85,9 @@ function Testimonials({ items }: Readonly<{ items: OrtuData["perubahanPositif"] 
 }
 
 // --- Sections ---
-export function GuruSection({ data, period }: Readonly<{ data: GuruData; period: Period }>) {
+export function GuruSection({ data, versi }: Readonly<{ data: GuruData; versi: VersiInstrumen }>) {
   // Periode 2025 memakai instrumen Guru versi lama (regulasi, skill, kemampuan PDBK).
-  const is2025 = period === "2025-s1" || period === "2025-s2";
+  const is2025 = versi === 2025;
   const top2025 = maxBy(data.skillYangDidapat ?? [], (d) => d.nilai);
   const topSkill = is2025
     ? (top2025?.aspekFull ?? top2025?.aspek)

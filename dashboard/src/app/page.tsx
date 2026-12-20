@@ -1,12 +1,11 @@
-import { loadDashboardData } from "@/lib/data";
 import { DashboardShell } from "@/components/DashboardShell";
 
-// ISR: halaman disajikan statis (instan) dan diperbarui di belakang layar paling
-// cepat tiap 60 detik — respons Google Form baru muncul paling lambat ±1 menit.
-// Kalau pembaruan gagal, data terakhir yang berhasil tetap ditampilkan.
-export const revalidate = 60;
+// Halaman statis penuh: semua data di-hardcode di src/data, jadi halaman dibangun
+// sekali saat deploy lalu disajikan langsung dari CDN Vercel. Tidak ada
+// pengambilan data (Google Sheets / database) saat halaman dibuka, sehingga
+// tetap cepat walau koneksi buruk dan tidak bisa "kosong" karena sumber luar gagal.
+export const dynamic = "force-static";
 
-export default async function Page() {
-  const data = await loadDashboardData();
-  return <DashboardShell data={data} />;
+export default function Page() {
+  return <DashboardShell />;
 }

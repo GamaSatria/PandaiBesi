@@ -6,7 +6,8 @@
     "dev": "next dev",
     "build": "next build",
     "start": "next start",
-    "lint": "eslint"
+    "lint": "eslint",
+    "data:sheet": "node scripts/data-dari-sheet.mjs"
   },
   "dependencies": {
     "lucide-react": "^1.42.0",

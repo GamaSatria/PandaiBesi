@@ -173,26 +173,28 @@ body {
 }
 
 /* ---- Kontrol navigasi (sidebar & menu mobile) ----
+   Item menu berupa tautan (<a>): aria-current="page" = instrumen aktif,
+   aria-current="true" = periode aktif, aria-disabled = tidak tersedia.
    Item aktif = kartu terangkat di dalam "well"; transisi hanya properti
    yang berubah (tanpa `transition: all`). */
 .nav-btn {
+  color: inherit;
+  text-decoration: none;
   transition-property: background-color, box-shadow, transform, opacity;
   transition-duration: 160ms;
   transition-timing-function: ease-out;
 }
-.nav-btn:hover:not([aria-current="page"]):not([aria-pressed="true"]):not(:disabled) {
+.nav-btn:hover:not([aria-current]):not([aria-disabled="true"]) {
   background: var(--surface-hover);
 }
-.nav-btn:active:not(:disabled) {
+.nav-btn:active:not([aria-disabled="true"]) {
   transform: scale(0.98);
 }
-.nav-btn[aria-current="page"],
-.nav-btn[aria-pressed="true"] {
+.nav-btn[aria-current] {
   background: var(--surface);
   box-shadow: var(--shadow-raised);
 }
-.theme-dark .nav-btn[aria-current="page"],
-.theme-dark .nav-btn[aria-pressed="true"] {
+.theme-dark .nav-btn[aria-current] {
   background: #1a1a23;
 }
 /* Menu instrumen: titik berwarna nada + label (tanpa ikon) */
@@ -211,11 +213,11 @@ body {
   font-weight: 800;
   color: var(--text-primary);
 }
-.nav-btn:disabled {
+.nav-btn[aria-disabled="true"] {
   cursor: not-allowed;
   opacity: 0.55;
 }
-.nav-btn:disabled .nav-dot {
+.nav-btn[aria-disabled="true"] .nav-dot {
   background: var(--border-strong);
 }
 
@@ -224,13 +226,19 @@ body {
   border: 2px solid var(--border-strong);
   background: var(--surface-muted);
 }
-.nav-btn[aria-pressed="true"] .period-node {
+.nav-btn[aria-current="true"] .period-node {
   border-color: var(--text-primary);
   background: var(--text-primary);
   box-shadow: 0 0 0 4px var(--surface-hover);
 }
-.nav-btn[aria-pressed="true"] .period-year {
+.nav-btn[aria-current="true"] .period-year {
   color: var(--text-secondary);
+}
+
+/* Menu mobile (<details>): ikon garis tiga ↔ silang mengikuti status buka. */
+.mobile-menu[open] .menu-icon-open,
+.mobile-menu:not([open]) .menu-icon-close {
+  display: none;
 }
 
 /* Tombol tema: ikon mengikuti class di <html> (tanpa kedip saat hidrasi).
@@ -352,7 +360,7 @@ body {
   .skip-link {
     transition: none;
   }
-  .nav-btn:active:not(:disabled) {
+  .nav-btn:active:not([aria-disabled="true"]) {
     transform: none;
   }
 }
